@@ -1,0 +1,10 @@
+# Linux native build artifacts (keep tracked Windows prebuilts in build/ intact)
+build/*.so
+_cmake_build/
+.build/
+.deps/
+wtivo_execution.log
+
+# Python bytecode caches
+__pycache__/
+*.py[cod]
