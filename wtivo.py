@@ -93,13 +93,20 @@ except (ImportError, OSError) as _wtivo_native_error:
         import cellocut_gpupr_fast as _legacy_gpupr
         import cellocut_vdb_watertight as vdb
     except (ImportError, OSError) as _legacy_error:
+        if os.name == "nt":
+            raise ImportError(
+                "WTiVo could not load either a native WTiVo build or the bundled "
+                "CelloCut-compatible prebuilt backend. This package requires Windows x64, "
+                "Python 3.12, the same Torch/CUDA runtime used by the working CelloCut node, "
+                "and its TBB/GMP runtime DLLs. Native error: "
+                f"{_wtivo_native_error!r}; prebuilt error: {_legacy_error!r}"
+            ) from _legacy_error
         raise ImportError(
-            "WTiVo could not load either a native WTiVo build or the bundled "
-            "CelloCut-compatible prebuilt backend. This package requires Windows x64, "
-            "Python 3.12, the same Torch/CUDA runtime used by the working CelloCut node, "
-            "and its TBB/GMP runtime DLLs. Native error: "
-            f"{_wtivo_native_error!r}; prebuilt error: {_legacy_error!r}"
-        ) from _legacy_error
+            "WTiVo could not load its native Linux extensions (wtivo_core, wtivo_gpupr, "
+            "wtivo_vdb) from build/. Build them for your Python/PyTorch/CUDA environment "
+            "by running: bash scripts/build_linux.sh. "
+            f"Native error: {_wtivo_native_error!r}"
+        ) from _wtivo_native_error
 
     class _LegacyCoreAdapter:
         @staticmethod
@@ -376,6 +383,27 @@ def mem_snapshot(tag: str):
             if psapi.GetProcessMemoryInfo(h, ctypes.byref(pm), pm.cb):
                 proc_ws = pm.WorkingSetSize
                 proc_private = pm.PrivateUsage
+        elif sys.platform.startswith("linux"):
+            with open("/proc/self/status", "r", encoding="utf-8") as fh:
+                for line in fh:
+                    if line.startswith("VmRSS:"):
+                        proc_ws = int(line.split()[1]) * 1024
+                    elif line.startswith("RssAnon:"):
+                        proc_private = int(line.split()[1]) * 1024
+            meminfo = {}
+            with open("/proc/meminfo", "r", encoding="utf-8") as fh:
+                for line in fh:
+                    parts = line.split()
+                    if len(parts) >= 2 and parts[0].endswith(":"):
+                        meminfo[parts[0][:-1]] = int(parts[1]) * 1024
+            mem_total = meminfo.get("MemTotal", 0)
+            mem_avail = meminfo.get("MemAvailable", meminfo.get("MemFree", 0))
+            sys_free = mem_avail
+            sys_used = max(0, mem_total - mem_avail)
+            commit_limit = meminfo.get("CommitLimit", 0)
+            committed = meminfo.get("Committed_AS", 0)
+            commit_used = committed
+            commit_free = max(0, commit_limit - committed)
     except Exception as e:
         print(f"[WTiVo-MEM] profiler warning: {e}", flush=True)
 
@@ -894,10 +922,11 @@ def main():
         raise ValueError("--lambda_fill must be >=0")
     if a.threads < 1:
         raise ValueError("--threads must be >=1")
-    if os.name != "nt":
-        raise SystemExit("WTiVo 1.1 currently supports Windows 10/11 x64 only.")
+    if os.name != "nt" and not sys.platform.startswith("linux"):
+        raise SystemExit("WTiVo 1.1 currently supports Windows 10/11 x64 and Linux x64 only.")
     if not torch.cuda.is_available():
-        raise SystemExit("WTiVo requires an NVIDIA CUDA-capable GPU. Run Setup-Windows.cmd first.")
+        hint = "Run Setup-Windows.cmd first." if os.name == "nt" else "Check your PyTorch/CUDA installation."
+        raise SystemExit(f"WTiVo requires an NVIDIA CUDA-capable GPU. {hint}")
 
     inp = None
     input_vertices_npy = input_faces_npy = None

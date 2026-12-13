@@ -166,7 +166,7 @@ Older than RTX 50 Series
 
 ## 📋 System Requirements
 
-* **OS:** Windows 10 / 11 x64
+* **OS:** Windows 10 / 11 x64 (prebuilt `.pyd` binaries included) or Linux x64 (build native `.so` extensions from source)
 * **GPU:** NVIDIA CUDA-capable GPU
 * **GPU Support:** RTX 20 / 30 / 40 / 50 Series, provided the correct compatible native build is used
 * **VRAM:** Approximately **8 GB+** recommended for standard workflows
@@ -274,6 +274,49 @@ The node will be available under:
 as:
 
 **WTiVo - Mesh Watertight**
+
+---
+
+## 🐧 Linux Installation (Build from Source)
+
+On Linux x64, WTiVo compiles its three native extensions (`wtivo_core`, `wtivo_vdb`, and `wtivo_gpupr`) against your installed Python, PyTorch, CUDA, CGAL, OpenVDB, and oneTBB libraries and places the resulting `.so` files in `build/` (alongside the untouched Windows prebuilts).
+
+### 1. Install System Dependencies (Ubuntu / Debian)
+
+```bash
+sudo apt-get update
+sudo apt-get install -y \
+  build-essential cmake ninja-build \
+  libcgal-dev libopenvdb-dev libtbb-dev \
+  libgmp-dev libmpfr-dev libblosc-dev \
+  libboost-iostreams-dev libboost-system-dev
+```
+
+You also need the **NVIDIA CUDA Toolkit** (`nvcc`) compatible with your installed PyTorch CUDA runtime, plus `pybind11` (and `numpy`, `trimesh`, `torch`) in your ComfyUI Python environment:
+
+```bash
+pip install pybind11 numpy trimesh
+```
+
+### 2. Clone and Build
+
+```bash
+cd ComfyUI/custom_nodes
+git clone https://github.com/Mstafa-awad/WTiVo-WatertightVoxel-ComfyuiNode.git
+cd WTiVo-WatertightVoxel-ComfyuiNode
+
+# Activate your ComfyUI Python environment first, then run:
+bash scripts/build_linux.sh
+```
+
+Useful optional environment variables for `scripts/build_linux.sh`:
+* `PYTHON=/path/to/python` — override which Python interpreter to build against.
+* `WTIVO_CUDA_HOME=/usr/local/cuda` — override CUDA Toolkit location if `nvcc` is not on `PATH`.
+* `WTIVO_CUDA_ARCH=8.9` — override target CUDA SM architecture (auto-detected from the active GPU by default).
+
+### 3. Restart ComfyUI
+
+Restart ComfyUI and search for **WTiVo - Mesh Watertight** under `3d/mesh/WTiVo`.
 
 ---
 
